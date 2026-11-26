@@ -144,7 +144,7 @@ insert partidas (
     data_agendamento,
     status
 )
-VALUES (
+values (
     1,
     'Final - Campeonato de CSGO',
     '2026-12-10 19:00:00',
