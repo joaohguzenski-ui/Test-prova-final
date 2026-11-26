@@ -58,7 +58,7 @@ create table partidas (
         check (status IN ('agendada', 'em_andamento', 'concluida', 'cancelada'))
 );
 
-create table historico_partidas (
+CREATE TABLE historico_partidas (
     id SERIAL primary key,
     partida_id INT not null,
     observacao VARCHAR(250) no null,
@@ -77,9 +77,79 @@ insert into jogadores (nickname, email, senha, status) values
 ('ShadowX', 'shadowx@email.com', 'senha789', 'inativo'),
 ('ProPlayer', 'proplayer@email.com', 'senha000', 'banido');
 
+create or replace function fn_validar_partida()
+returns trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_status VARCHAR(20);
+BEGIN
+    -- Busca o status do jogador responsável
+    select status
+    into v_status
+    from jogadores
+    WHERE id = NEW.jogador_id;
+
+    -- Verifica se o jogador existe
+    if not found then
+        RAISE EXCEPTION 'Jogador não encontrado!';
+    END IF;
+
+    -- Impede partidas de jogadores inativos ou banidos
+    IF LOWER(v_status) <> 'ativo' THEN
+        RAISE exception 'Não é possível cadastrar partida para jogador inativo ou banido!';
+    END IF;
+
+    -- Define automaticamente a data de criação
+    NEW.data_criacao := CURRENT_TIMESTAMP;
+
+    RETURN NEW;
+END;
+$$;
 
 
+create trigger trg_validar_partida
+BEFORE INSERT ON partidas
+FOR EACH ROW
+execute function fn_validar_partida();
 
+CREATE OR REPLACE function fn_registrar_historico_partida()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    insert into historico_partidas (
+        partida_id,
+        observacao,
+        data_alteracao
+    )
+    VALUES (
+        NEW.id,
+        'Partida cadastrada no sistema.',
+        current_timestamp
+    );
+
+    return new;
+END;
+$$;
+
+CREATE TRIGGER trg_historico_partida
+AFTER INSERT ON partidas
+FOR EACH ROW
+EXECUTE FUNCTION fn_registrar_historico_partida();
+
+insert partidas (
+    jogador_id,
+    titulo,
+    data_agendamento,
+    status
+)
+VALUES (
+    1,
+    'Final - Campeonato de CSGO',
+    '2026-12-10 19:00:00',
+    'feito'
+)
 
 
 
